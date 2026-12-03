@@ -1,0 +1,15 @@
+# Entornos y caché de Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Secretos (NUNCA subir API keys a GitHub)
+.env
+.streamlit/secrets.toml
+
+# Documentos de otras tareas escolares en la carpeta
+*.docx
+*.pdf
+~$*
