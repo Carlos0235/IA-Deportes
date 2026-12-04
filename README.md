@@ -1,6 +1,7 @@
 # 🏅 Deporte Inteligente: Predictor de Equidad e Inclusión Deportiva (`datos.gob.mx` + ML + Groq API)
 
 **Proyecto Final Integral — Enfoque Datatón (ISOF CLASS)**  
+- **🚀 App en vivo (Streamlit Cloud):** https://carlos0235-ia-deportes-app-gzagrl.streamlit.app  
 - **Docente:** Dra. Aiblis Susej Herrera Palafox  
 - **Categoría Oficial (`datos.gob.mx`):** `05. Deporte`  
 - **Equipo:** CARLOS  

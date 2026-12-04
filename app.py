@@ -65,6 +65,27 @@ st.markdown(
             padding: 0.9rem 1rem;
             border-radius: 12px;
         }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.65rem !important;
+        }
+        .insight-banner-ok {
+            background: rgba(16, 185, 129, 0.14);
+            border-left: 5px solid #10b981;
+            padding: 0.95rem 1.2rem;
+            border-radius: 10px;
+            margin: 0.6rem 0 1.1rem 0;
+            font-size: 0.97rem;
+            line-height: 1.5;
+        }
+        .insight-banner-warn {
+            background: rgba(245, 158, 11, 0.15);
+            border-left: 5px solid #f59e0b;
+            padding: 0.95rem 1.2rem;
+            border-radius: 10px;
+            margin: 0.6rem 0 1.1rem 0;
+            font-size: 0.97rem;
+            line-height: 1.5;
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -308,37 +329,66 @@ confianza = prob_equidad if pred_class == 1 else prob_brecha
 # Resumen histórico de la disciplina seleccionada
 if not df_disc_act.empty:
     ultimo_reg = df_disc.sort_values("anio").iloc[-1]
+    ultimo_pct = float(ultimo_reg["porcentaje_mujeres"])
     hist_summary = {
+        "prom_equipos": float(df_disc_act["equipos"].mean()),
         "prom_participantes": float(df_disc_act["participantes"].mean()),
         "prom_pct_mujeres": float(df_disc_act["porcentaje_mujeres"].mean()),
         "ultimo_anio": int(ultimo_reg["anio"]),
+        "ultimo_equipos": int(ultimo_reg["equipos"]),
         "ultimo_participantes": int(ultimo_reg["participantes"]),
-        "ultimo_pct_mujeres": float(ultimo_reg["porcentaje_mujeres"]),
+        "ultimo_hombres": int(ultimo_reg["hombres"]),
+        "ultimo_mujeres": int(ultimo_reg["mujeres"]),
+        "ultimo_pct_mujeres": ultimo_pct,
+        "ultimo_estado": "Equitativa" if (int(ultimo_reg["participantes"]) > 0 and ultimo_pct >= 35.0) else "Con Brecha",
     }
 else:
     hist_summary = {
+        "prom_equipos": 0.0,
         "prom_participantes": 0.0,
         "prom_pct_mujeres": 0.0,
         "ultimo_anio": 2025,
+        "ultimo_equipos": 0,
         "ultimo_participantes": 0,
+        "ultimo_hombres": 0,
+        "ultimo_mujeres": 0,
         "ultimo_pct_mujeres": 0.0,
+        "ultimo_estado": "Sin actividad",
     }
 
-# Tarjetas KPI principales (st.metric)
+# Nivel de confianza legible en lenguaje cotidiano
+if confianza >= 85:
+    nivel_confianza = "Muy alta"
+elif confianza >= 70:
+    nivel_confianza = "Alta"
+else:
+    nivel_confianza = "Moderada"
+
+# Diferencia de participantes frente al último registro oficial
+diff_part_ultimo = int(selected_participantes) - hist_summary["ultimo_participantes"]
+if hist_summary["ultimo_participantes"] > 0:
+    pct_vs_ultimo = (diff_part_ultimo / hist_summary["ultimo_participantes"]) * 100.0
+    texto_cambio_part = f"{diff_part_ultimo:+,d} · {pct_vs_ultimo:+.1f}%"
+else:
+    texto_cambio_part = f"{diff_part_ultimo:+,d}"
+
+diff_eq_ultimo = int(selected_equipos) - hist_summary["ultimo_equipos"]
+
+# Tarjetas KPI principales (st.metric) claras y sin recortes
 col1, col2, col3, col4 = st.columns(4)
 with col1:
-    short_diag = "Inclusión Equitativa" if pred_class == 1 else "Brecha Prioritaria"
+    short_diag = "Equitativa" if pred_class == 1 else "Con Brecha"
     st.metric(
-        label="🎯 Predicción del Modelo",
+        label="🎯 Resultado Esperado",
         value=short_diag,
-        delta=">= 35% mujeres" if pred_class == 1 else "< 35% mujeres",
+        delta="Al menos 35% mujeres" if pred_class == 1 else "Menos de 35% mujeres",
         delta_color="normal" if pred_class == 1 else "inverse",
     )
 with col2:
     st.metric(
-        label="📈 Probabilidad de Predicción",
+        label="📈 Confianza del Modelo",
         value=f"{confianza:.1f}%",
-        delta=f"Equidad: {prob_equidad:.1f}% | Brecha: {prob_brecha:.1f}%",
+        delta=f"Confianza: {nivel_confianza}",
         delta_color="off",
     )
 with col3:
@@ -352,8 +402,32 @@ with col4:
     st.metric(
         label=f"👩 Histórico Femenil · {selected_disciplina}",
         value=f"{hist_summary['prom_pct_mujeres']:.1f}%",
-        delta=f"Prom. {hist_summary['prom_participantes']:.0f} participantes",
+        delta=f"Último dato: {hist_summary['ultimo_pct_mujeres']:.1f}% en {hist_summary['ultimo_anio']}",
         delta_color="off",
+    )
+
+# Explicación inmediata en lenguaje sencillo para cualquier usuario
+if pred_class == 1:
+    st.markdown(
+        f"""
+        <div class="insight-banner-ok">
+            <b>🟢 ¿Qué significa esta predicción?</b><br>
+            Para <b>{selected_disciplina}</b> en <b>{selected_anio}</b>, el modelo estima con <b>{confianza:.1f}% de confianza</b> · nivel <b>{nivel_confianza.lower()}</b> · que se logrará una <b>participación femenil equilibrada</b>, con al menos 35 de cada 100 participantes mujeres.
+            Tu simulación contempla <b>{selected_participantes:,} participantes</b> · variación de <b>{texto_cambio_part}</b> frente al último registro oficial de {hist_summary['ultimo_anio']}.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        f"""
+        <div class="insight-banner-warn">
+            <b>🟠 ¿Qué significa esta predicción?</b><br>
+            Para <b>{selected_disciplina}</b> en <b>{selected_anio}</b>, el modelo detecta con <b>{confianza:.1f}% de confianza</b> · nivel <b>{nivel_confianza.lower()}</b> · un <b>riesgo prioritario de brecha de género</b>, con menos de 35 de cada 100 participantes mujeres.
+            Tu simulación contempla <b>{selected_participantes:,} participantes</b> · variación de <b>{texto_cambio_part}</b> frente a {hist_summary['ultimo_anio']}. Usa el asistente de IA para generar acciones de fomento inclusivo.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
 # Pestañas principales
@@ -366,58 +440,126 @@ tab_sim, tab_eda, tab_ml = st.tabs(
 )
 
 with tab_sim:
-    c_left, c_right = st.columns([1.05, 1.25], gap="large")
+    c_left, c_right = st.columns([1.15, 1.15], gap="large")
 
     with c_left:
-        st.subheader("Distribución de Probabilidades")
-        prob_df = pd.DataFrame(
+        st.subheader("Medidor de Equidad Esperada")
+        fig_gauge = go.Figure(
+            go.Indicator(
+                mode="gauge+number",
+                value=prob_equidad,
+                number={"suffix": "%", "font": {"size": 40}},
+                title={"text": "Probabilidad de Inclusión Femenil Equitativa", "font": {"size": 15}},
+                gauge={
+                    "axis": {"range": [0, 100], "tickwidth": 1},
+                    "bar": {"color": "#10b981" if pred_class == 1 else "#f59e0b"},
+                    "bgcolor": "rgba(15, 23, 42, 0.4)",
+                    "steps": [
+                        {"range": [0, 50], "color": "rgba(245, 158, 11, 0.22)"},
+                        {"range": [50, 100], "color": "rgba(16, 185, 129, 0.22)"},
+                    ],
+                    "threshold": {
+                        "line": {"color": "#ffffff", "width": 3},
+                        "thickness": 0.8,
+                        "value": 50,
+                    },
+                },
+            )
+        )
+        fig_gauge.update_layout(height=250, margin=dict(l=20, r=20, t=40, b=10))
+        st.plotly_chart(fig_gauge, width="stretch")
+        st.caption(
+            f"Lectura rápida: **{prob_equidad:.1f}%** de probabilidad de participación equitativa frente a **{prob_brecha:.1f}%** de riesgo de brecha · línea blanca en 50% marca el punto de cambio."
+        )
+
+        st.subheader(f"Comparativa: Histórico vs. Predicción · {selected_disciplina}")
+        estado_hist_prom = "Equitativa" if hist_summary["prom_pct_mujeres"] >= 35.0 else "Con Brecha"
+        if hist_summary["ultimo_estado"] == short_diag:
+            tendencia_equidad = f"Se mantiene {short_diag.lower()}"
+        elif short_diag == "Equitativa":
+            tendencia_equidad = "Mejora hacia equidad"
+        else:
+            tendencia_equidad = "Alerta: pasa a brecha"
+
+        comp_df = pd.DataFrame(
             {
-                "Escenario": [
-                    "Brecha de Género Prioritaria",
-                    "Inclusión Femenil Equitativa",
+                "Indicador": [
+                    "Equipos registrados",
+                    "Participantes totales",
+                    "Equidad femenil",
                 ],
-                "Probabilidad %": [prob_brecha, prob_equidad],
-                "Color": ["#f59e0b", "#10b981"],
+                f"Último dato · {hist_summary['ultimo_anio']}": [
+                    f"{hist_summary['ultimo_equipos']:,}",
+                    f"{hist_summary['ultimo_participantes']:,}",
+                    f"{hist_summary['ultimo_estado']} · {hist_summary['ultimo_pct_mujeres']:.1f}%",
+                ],
+                "Promedio · 2016–2025": [
+                    f"{hist_summary['prom_equipos']:.0f}",
+                    f"{hist_summary['prom_participantes']:,.0f}",
+                    f"{estado_hist_prom} · {hist_summary['prom_pct_mujeres']:.1f}%",
+                ],
+                f"Predicción · {selected_anio}": [
+                    f"{selected_equipos:,}",
+                    f"{selected_participantes:,}",
+                    f"{short_diag} · {confianza:.1f}% prob.",
+                ],
+                f"Cambio vs. {hist_summary['ultimo_anio']}": [
+                    f"{diff_eq_ultimo:+,d}",
+                    texto_cambio_part,
+                    tendencia_equidad,
+                ],
             }
         )
-        fig_prob = px.bar(
-            prob_df,
-            x="Probabilidad %",
-            y="Escenario",
-            orientation="h",
-            text=prob_df["Probabilidad %"].map(lambda v: f"{v:.1f}%"),
-            color="Escenario",
-            color_discrete_map={
-                "Brecha de Género Prioritaria": "#f59e0b",
-                "Inclusión Femenil Equitativa": "#10b981",
-            },
-            range_x=[0, 108],
-        )
-        fig_prob.update_layout(
-            showlegend=False,
-            height=240,
-            margin=dict(l=10, r=20, t=10, b=10),
-            xaxis_title="Probabilidad %",
-            yaxis_title="",
-        )
-        st.plotly_chart(fig_prob, width="stretch")
+        st.dataframe(comp_df, width="stretch", hide_index=True)
 
-        st.subheader(f"Evolución histórica: {selected_disciplina}")
+        st.subheader(f"Evolución histórica y escenario {selected_anio}: {selected_disciplina}")
         df_disc_plot = df_disc.sort_values("anio")
+        years_str = df_disc_plot["anio"].astype(str).tolist()
+        sim_label = f"{selected_anio} · Predicción"
+
         fig_hist = go.Figure()
         fig_hist.add_trace(
-            go.Bar(name="Hombres", x=df_disc_plot["anio"].astype(str), y=df_disc_plot["hombres"], marker_color="#3b82f6")
+            go.Bar(
+                name="Hombres · real",
+                x=years_str,
+                y=df_disc_plot["hombres"].tolist(),
+                marker_color="#3b82f6",
+            )
         )
         fig_hist.add_trace(
-            go.Bar(name="Mujeres", x=df_disc_plot["anio"].astype(str), y=df_disc_plot["mujeres"], marker_color="#ec4899")
+            go.Bar(
+                name="Mujeres · real",
+                x=years_str,
+                y=df_disc_plot["mujeres"].tolist(),
+                marker_color="#ec4899",
+            )
         )
+        fig_hist.add_trace(
+            go.Bar(
+                name=f"Escenario simulado · {short_diag}",
+                x=[sim_label],
+                y=[int(selected_participantes)],
+                marker_color="#10b981" if pred_class == 1 else "#f59e0b",
+                text=[f"{selected_participantes:,}"],
+                textposition="outside",
+            )
+        )
+        if hist_summary["prom_participantes"] > 0:
+            fig_hist.add_hline(
+                y=hist_summary["prom_participantes"],
+                line_dash="dot",
+                line_color="#cbd5e1",
+                annotation_text=f"Prom. histórico: {hist_summary['prom_participantes']:.0f}",
+                annotation_position="top left",
+            )
         fig_hist.update_layout(
-            barmode="group",
-            height=280,
-            margin=dict(l=10, r=10, t=15, b=10),
-            xaxis_title="Año oficial · datos.gob.mx",
-            yaxis_title="Participantes",
-            legend=dict(orientation="h", y=1.12),
+            barmode="stack",
+            xaxis_type="category",
+            height=320,
+            margin=dict(l=10, r=10, t=25, b=10),
+            xaxis_title="Años oficiales de datos.gob.mx vs. Escenario simulado",
+            yaxis_title="Participantes totales",
+            legend=dict(orientation="h", y=1.14),
         )
         st.plotly_chart(fig_hist, width="stretch")
 
